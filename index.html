@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diário do Fim do Dia</title>
+<meta name="claude:search" content="Diário de estudo em português (Power Apps, Power Automate e validade) com registro de produtos e datas de validade, aviso dos que estão vencidos ou perto de vencer, motivo das baixas (vendido, trocado, descartado), dica do dia e histórico.">
+<!-- ícone e manifesto: valem só quando a página é hospedada em endereço próprio (GitHub Pages); no claude.ai ficam sem efeito -->
+<meta name="theme-color" content="#1f5c43">
+<meta name="apple-mobile-web-app-title" content="Diário">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="apple-touch-icon" href="icones/icone-180.png">
+<link rel="icon" type="image/png" href="icones/icone-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* layout: resumo no topo, registro à esquerda, histórico à direita; uma coluna no celular */
+:root{
+  --bg:#f1f5f3; --surface:#fff; --ink:#12261f; --muted:#536860; --line:#d3dfd9;
+  --accent:#0b6e4f; --on-accent:#fff; --tag:#ffdf5c; --tag-ink:#2b2400; --warn:#9a5b00; --bad:#a8261d; --coffee:#6f4e37;
+  --display:"Barlow Condensed","Arial Narrow",sans-serif; --body:"Source Sans 3","Segoe UI",sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0e1613; --surface:#16211d; --ink:#e5efe9; --muted:#9db2a8; --line:#2b3b34;
+  --accent:#54cda0; --on-accent:#062016; --tag:#e9c83f; --tag-ink:#221c00; --warn:#f0b45a; --bad:#ff8b80; --coffee:#c69a6d; color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#0e1613; --surface:#16211d; --ink:#e5efe9; --muted:#9db2a8; --line:#2b3b34;
+  --accent:#54cda0; --on-accent:#062016; --tag:#e9c83f; --tag-ink:#221c00; --warn:#f0b45a; --bad:#ff8b80; --coffee:#c69a6d; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 var(--body)}
+main{max-width:1040px;margin:0 auto;padding:24px 16px 48px;display:grid;gap:16px}
+h1,h2{font-family:var(--display);margin:0;line-height:1.1;text-wrap:balance}
+h1{font-size:2.4rem} h2{font-size:1.45rem}
+p{margin:0}
+.muted{color:var(--muted);font-size:.95rem}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.stat b{display:block;font:700 1.7rem/1.1 var(--display);font-variant-numeric:tabular-nums}
+.stat span{color:var(--muted);font-size:.9rem}
+.stat.pend{border-color:var(--warn)} .stat.pend b{color:var(--coffee)}
+.stat.ok b{color:var(--accent)}
+.tip{background:#1f5c43;color:#fff;border-radius:8px;padding:14px 16px;display:grid;gap:8px}
+.tip h2{font-size:1.2rem}
+.tip button{justify-self:start;background:transparent;color:inherit;border:1.5px solid currentColor}
+.cols{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media (min-width:880px){.cols{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start}}
+.stack{display:grid;gap:16px;min-width:0}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px 16px;display:grid;gap:14px;min-width:0}
+fieldset{border:0;margin:0;padding:0;display:grid;gap:14px;min-width:0}
+label{display:grid;gap:4px;font-weight:600;min-width:0}
+label small{font-weight:400;color:var(--muted)}
+textarea,input[type=text],input[type=date],input[type=number],input[type=search]{width:100%;min-width:0;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:9px 10px}
+textarea{min-height:76px;resize:vertical}
+button{font:600 1rem var(--body);border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:8px 14px;cursor:pointer}
+button:disabled,fieldset:disabled button{opacity:.5;cursor:default}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-size:1.1rem;padding:11px 20px}
+button.danger{color:var(--bad);border-color:var(--bad)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chips button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.msg{min-height:1.5em;font-weight:600;color:var(--accent)}
+.msg.err{color:var(--bad)}
+ul{list-style:none;margin:0;padding:0}
+#history li{border-top:1px solid var(--line)}
+#history button{display:block;width:100%;text-align:left;border:0;border-radius:0;background:transparent;padding:10px 2px;font-weight:400;overflow-wrap:anywhere}
+#history strong{font-family:var(--display);font-size:1.1rem}
+[hidden]{display:none!important}
+#pStatus:empty,#oStatus:empty,#oMsg:empty{display:none}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tabs button{font:700 1.2rem var(--display);padding:10px}
+.tabs button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.badge{display:inline-block;min-width:1.5em;margin-left:6px;border-radius:99px;padding:0 6px;background:var(--tag);color:var(--tag-ink)}
+.alert{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;background:var(--surface);border:2px solid var(--bad);border-radius:8px;padding:12px 14px;font-weight:600}
+.view{display:grid;gap:16px;min-width:0}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:end}
+#products li{border-top:1px solid var(--line);border-left:5px solid transparent;padding:10px 0 10px 10px;display:grid;gap:4px;overflow-wrap:anywhere}
+#products li.expired,#products li.week{border-left-color:var(--bad)}
+#products li.fortnight{border-left-color:var(--tag)}
+#products strong{font:700 1.2rem/1.2 var(--display)}
+.when{font-weight:700;font-variant-numeric:tabular-nums}
+.expired .when,.week .when{color:var(--bad)}
+.fortnight .when{color:var(--warn)}
+.why{border:1px solid var(--line);border-radius:8px;padding:10px;margin:4px 10px 0 0;display:grid;gap:10px}
+.why input{max-width:10rem}
+.why .reasons{display:flex;flex-wrap:wrap;gap:6px}
+.why .reasons button{flex:1 1 auto;padding-left:6px;padding-right:6px;font-size:.92rem}
+.stats.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.log li{border-top:1px solid var(--line);padding:8px 0;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;justify-content:space-between;overflow-wrap:anywhere}
+.log li>div{min-width:0;display:grid}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Diário do Fim do Dia</h1>
+    <p class="muted">Power Apps, Power Automate e validade. Anote um pouco por dia.</p>
+    <p class="muted" id="status" role="status">Abrindo seus registros…</p>
+  </header>
+
+  <nav class="tabs" aria-label="Telas">
+    <button type="button" id="tabDiary" aria-pressed="true">Diário</button>
+    <button type="button" id="tabStock" aria-pressed="false">Validades<span class="badge" id="badge" hidden></span></button>
+  </nav>
+
+  <div class="view" id="viewDiary">
+  <div class="alert" id="alert" hidden>
+    <span id="alertText"></span>
+    <button type="button" id="seeStock">Ver validades</button>
+  </div>
+
+  <section class="stats" aria-label="Resumo">
+    <div class="stat" id="todayBox"><b id="todayState">…</b><span>hoje</span></div>
+    <div class="stat"><b id="streak">…</b><span>dias seguidos</span></div>
+  </section>
+
+  <section class="tip">
+    <h2>Dica do dia</h2>
+    <p id="tipText"></p>
+    <button type="button" id="nextTip">Ver outra dica</button>
+  </section>
+
+  <div class="cols">
+    <section class="panel">
+      <h2>Registro do dia</h2>
+      <form id="form" novalidate>
+        <fieldset id="fields" disabled>
+          <label for="date">Dia
+            <input type="date" id="date">
+          </label>
+          <label for="tools">Power Apps e Power Automate
+            <small>O que aprendi ou testei para criar um app ou automatizar uma tarefa?</small>
+            <textarea id="tools"></textarea>
+          </label>
+          <label for="expiry">Conferência de validade
+            <small>O que andou no app do celular ou no aviso de produto perto de vencer?</small>
+            <textarea id="expiry"></textarea>
+          </label>
+          <div class="row">
+            <button type="submit" class="primary">Salvar o dia</button>
+            <button type="button" class="danger" id="remove" hidden>Apagar este dia</button>
+          </div>
+        </fieldset>
+      </form>
+      <p class="msg" id="msg" role="status"></p>
+    </section>
+
+    <div class="stack">
+      <section class="panel">
+        <h2>Dias anteriores</h2>
+        <p class="muted" id="empty">Nenhum dia registrado ainda. O primeiro aparece aqui depois de salvar.</p>
+        <ul id="history"></ul>
+        <div class="row"><button type="button" id="copy" hidden>Copiar tudo como texto</button></div>
+        <textarea id="copyBox" hidden readonly aria-label="Texto para copiar"></textarea>
+      </section>
+    </div>
+  </div>
+
+  </div>
+
+  <div class="view" id="viewStock" hidden>
+    <p class="muted" id="pStatus" role="status">Abrindo seus produtos…</p>
+    <div class="cols">
+      <section class="panel">
+        <h2 id="pTitle">Registrar produto</h2>
+        <form id="pForm" novalidate>
+          <fieldset id="pFields" disabled>
+            <label for="pName">Produto
+              <input type="text" id="pName" maxlength="120" autocomplete="off" placeholder="Iogurte natural 170 g">
+            </label>
+            <div class="two">
+              <label for="pExpiry">Validade
+                <input type="date" id="pExpiry">
+              </label>
+              <label for="pQty">Quantidade
+                <input type="number" id="pQty" min="0" step="any" inputmode="decimal">
+              </label>
+              <label for="pSector">Setor
+                <input type="text" id="pSector" list="sectors" maxlength="60">
+              </label>
+              <label for="pCode">Código de barras
+                <input type="text" id="pCode" inputmode="numeric" maxlength="20" autocomplete="off">
+              </label>
+            </div>
+            <datalist id="sectors">
+              <option value="Padaria"></option><option value="Frios e laticínios"></option><option value="Açougue"></option>
+              <option value="Mercearia"></option><option value="Bebidas"></option><option value="Congelados"></option><option value="Hortifrúti"></option>
+            </datalist>
+            <p class="muted">Só produto e validade são obrigatórios.</p>
+            <div class="row">
+              <button type="submit" class="primary" id="pSave">Salvar produto</button>
+              <button type="button" id="pCancel" hidden>Cancelar</button>
+            </div>
+          </fieldset>
+        </form>
+        <p class="msg" id="pMsg" role="status"></p>
+      </section>
+
+      <section class="panel">
+        <h2>Produtos por validade</h2>
+        <input type="search" id="pSearch" placeholder="Buscar nome, setor ou código" aria-label="Buscar produto">
+        <div class="row chips" id="filters"></div>
+        <p class="muted" id="pEmpty" hidden></p>
+        <ul id="products"></ul>
+        <div class="row"><button type="button" id="pCopy" hidden>Copiar para o Excel</button></div>
+        <p class="muted" id="pCopyHint" hidden>No Excel, cole na célula A1. Se o código aparecer como 7,89E+12, formate a coluna como Número sem casas decimais.</p>
+        <textarea id="pCopyBox" hidden readonly aria-label="Lista para copiar"></textarea>
+      </section>
+    </div>
+
+    <section class="panel" id="outPanel">
+      <h2>Baixas</h2>
+      <p class="muted" id="oStatus" role="status">Abrindo suas baixas…</p>
+      <div class="row chips" id="oPeriod"></div>
+      <div class="stats three" id="oTotals"></div>
+      <div id="oTopBox" hidden>
+        <strong>O que mais se descarta</strong>
+        <ul class="log" id="topLost"></ul>
+      </div>
+      <p class="muted" id="oEmpty" hidden></p>
+      <p class="msg err" id="oMsg" role="alert"></p>
+      <ul class="log" id="outs"></ul>
+      <p class="muted" id="oMore" hidden></p>
+    </section>
+  </div>
+
+  <p class="muted">O aviso diário das 20h vem da sua Agenda Google. Os produtos perto de vencer aparecem quando você abre esta página; ela não envia notificações quando está fechada.</p>
+</main>
+
+<script>
+const TIPS = [
+  "Antes de abrir o Power Apps, confira a conta. Ele pede e-mail de trabalho ou de escola. Gmail, Hotmail e Live são recusados no cadastro comum.",
+  "Monte uma lista com uma linha por produto e lote: código de barras, nome, setor, validade e quantidade.",
+  "No Excel, selecione a lista e use Inserir > Tabela. O Power Apps e o Power Automate só enxergam dados em formato de tabela.",
+  "Digite a validade como data (31/01/2027). Texto como “jan/27” não dá para calcular.",
+  "Dias que faltam para vencer: =D2-HOJE() (troque D2 pela célula da validade) e formate o resultado como número.",
+  "Use Formatação Condicional: vermelho para até 7 dias, amarelo para até 15. Você enxerga o problema sem ler linha por linha.",
+  "Uma coluna, uma informação. Não escreva “Iogurte 12 un vence sexta” numa célula só.",
+  "Comece pequeno: um setor, 20 produtos, uma semana. Depois aumente.",
+  "Escolha o setor pela lista suspensa (Dados > Validação de Dados). Assim ninguém escreve “padaria” de três jeitos.",
+  "No Power Apps em português, os argumentos das fórmulas costumam ser separados por ponto e vírgula.",
+  "Dias para vencer no Power Apps: DateDiff(Today(); ThisItem.Validade; TimeUnit.Days)",
+  "O leitor de código de barras do Power Apps funciona no aplicativo do celular. No navegador ele não escaneia.",
+  "Primeira versão do app: uma tela para cadastrar e uma lista ordenada pela validade. Só isso já ajuda na ronda.",
+  "No Power Automate, o aviso diário começa com um “Fluxo de nuvem agendado”, repetindo a cada 1 dia.",
+  "Depois do agendamento, use a ação do Excel Online (Business) “Listar linhas presentes em uma tabela” e filtre o que vence logo.",
+  "Datas do Excel podem chegar ao Power Automate como um número. Nas opções avançadas da ação, escolha o formato de data ISO 8601.",
+  "Teste o aviso mandando só para você. Envie para a equipe quando acertar três dias seguidos.",
+  "Mande um aviso só, com a lista do dia. Um aviso por produto cansa e passa a ser ignorado.",
+  "Quando algo der errado no fluxo, abra o histórico de execução e veja em qual passo parou.",
+  "Defina o que fazer quando o aviso chegar: remarcar preço, trocar de lugar na gôndola ou pedir troca ao fornecedor.",
+  "Na ronda, anote o que foi chato de registrar. Essa é a próxima melhoria do app.",
+  "Dez minutos por dia valem mais que três horas num domingo só."
+];
+const TEXTS = ["tools","expiry"];
+// "data" e "next" saíram da tela, mas continuam nos dias antigos e na cópia em texto
+const LABELS = {tools:"Power Apps e Power Automate", expiry:"Validade", data:"Dados", next:"Próximo passo"};
+const LS = "diario-fim-do-dia:v1";
+
+const $ = id => document.getElementById(id);
+const iso = d => d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const today = () => iso(new Date());
+const shift = (s,n) => { const d = new Date(s+"T12:00:00"); d.setDate(d.getDate()+n); return iso(d); };
+const pretty = s => new Date(s+"T12:00:00").toLocaleDateString("pt-BR",{weekday:"short",day:"2-digit",month:"2-digit",year:"numeric"});
+
+let store = {};            // chave -> documento ("dia-AAAA-MM-DD")
+let save = null, drop = null;
+let ready = false;
+let current = today(), lastToday = today();
+const drafts = {};         // texto ainda não salvo, por dia
+let queue = Promise.resolve();
+const write = job => (queue = queue.catch(()=>{}).then(job));
+
+const days = () => Object.values(store).filter(d=>d && d.kind==="day" && d.date).sort((a,b)=>b.date.localeCompare(a.date));
+const entry = date => store["dia-"+date];
+
+function say(text, isError){ $("msg").textContent = text; $("msg").classList.toggle("err", !!isError); }
+
+function fill(){
+  const src = drafts[current] || entry(current) || {};
+  TEXTS.forEach(k=>$(k).value = src[k] || "");
+  $("date").value = current;
+}
+function readForm(){
+  const o = {};
+  TEXTS.forEach(k=>o[k] = $(k).value.trim());
+  return o;
+}
+
+function render(){
+  if(!ready) return;
+  const t = today(), list = days(), has = !!entry(t);
+  $("todayState").textContent = has ? "Feito" : "Falta";
+  $("todayBox").className = "stat " + (has ? "ok" : "pend");
+  let n = 0, d = has ? t : shift(t,-1);
+  while(entry(d)){ n++; d = shift(d,-1); }
+  $("streak").textContent = n;
+
+  $("history").replaceChildren(...list.map(x=>{
+    const li = document.createElement("li"), b = document.createElement("button"), s = document.createElement("strong"), p = document.createElement("div");
+    b.type = "button"; s.textContent = pretty(x.date);
+    const first = TEXTS.find(k=>x[k]);
+    p.textContent = first ? LABELS[first]+": "+x[first].slice(0,120) : "Dia registrado";
+    p.className = "muted";
+    b.append(s,p);
+    b.onclick = ()=>{ go(x.date); $("fields").scrollIntoView({behavior:"smooth",block:"start"}); };
+    li.append(b); return li;
+  }));
+  $("empty").hidden = list.length>0;
+  $("copy").hidden = list.length===0;
+  $("remove").hidden = !entry(current);
+  disarm();
+}
+
+function go(date){
+  current = date; say(""); fill(); render();
+}
+
+function start(note){
+  const first = !ready;
+  ready = true;
+  $("status").textContent = note;
+  $("fields").disabled = false;
+  if(first || !drafts[current]) fill();
+  render();
+}
+
+function startLocal(){
+  try{ store = JSON.parse(localStorage.getItem(LS)) || {}; }catch(e){ store = {}; }
+  const persist = next => { localStorage.setItem(LS, JSON.stringify(next)); store = next; };
+  save = async (key,body)=>persist({...store,[key]:body});
+  drop = async key=>{ const next = {...store}; delete next[key]; persist(next); };
+  start("Salvando só neste navegador.");
+  startProductsLocal();
+}
+
+async function startCloud(){
+  const slow = setTimeout(()=>$("status").textContent = "Ainda não consegui abrir seus registros. Espere um pouco ou recarregue a página.", 10000);
+  const fail = text => { clearTimeout(slow); $("status").textContent = text; $("fields").disabled = true; };
+  try{
+    const [db,user] = await Promise.all([window.claude.use("db"), window.claude.use("user")]);
+    const id = db && user ? await user.id() : null;
+    if(!id){ clearTimeout(slow); startLocal(); return; }
+    const col = db.collection("data/users/"+id);
+    startProductsCloud(col.doc("validade").collection("produtos"));
+    startOutsCloud(col.doc("validade").collection("baixas"));
+    save = (key,body)=>col.doc(key).set(body);
+    drop = key=>col.doc(key).delete();
+    col.onSnapshot(snap=>{
+      if(snap.metadata.fromCache && !ready) return;
+      clearTimeout(slow);
+      const next = {};
+      snap.docs.forEach(d=>next[d.id] = d.data());
+      store = next;
+      start("Salvo na sua conta Claude. Só você vê.");
+    }, ()=>fail("Perdi o acesso aos registros. Recarregue a página."));
+  }catch(e){
+    fail("Não consegui abrir seus registros. Recarregue a página.");
+    if(!pReady) $("pStatus").textContent = "Não consegui abrir seus produtos. Recarregue a página.";
+    if(!oReady) $("oStatus").textContent = "Não consegui abrir suas baixas. Recarregue a página.";
+  }
+}
+
+/* validades */
+const PLS = "diario-fim-do-dia:validades:v1";
+const MAX_PRODUCTS = 800;
+const FILTERS = [
+  ["all","Todos",()=>true],
+  ["expired","Vencidos",n=>n<0],
+  ["week","Até 7 dias",n=>n>=0 && n<=7],
+  ["fortnight","Até 15 dias",n=>n>=0 && n<=15]
+];
+let products = {};         // chave -> produto
+let pSet = null, pDrop = null;
+let pReady = false, pSaving = false;
+let editing = null, filter = "all";
+let leaving = null, leavingQty = "", leavingError = "", outBusy = false;   // produto com a baixa aberta
+
+const daysLeft = date => Math.round((new Date(date+"T12:00:00") - new Date(today()+"T12:00:00"))/864e5);
+const br = date => date.split("-").reverse().join("/");
+const productList = () => Object.entries(products)
+  .filter(([,p])=>p && p.name && /^\d{4}-\d{2}-\d{2}$/.test(p.expiry))
+  .map(([id,p])=>({...p, id, left:daysLeft(p.expiry)}))
+  .sort((a,b)=>a.expiry.localeCompare(b.expiry) || a.name.localeCompare(b.name,"pt-BR"));
+const level = n => n<0 ? "expired" : n<=7 ? "week" : n<=15 ? "fortnight" : "later";
+const whenText = n => n<-1 ? "Vencido há "+(-n)+" dias" : n===-1 ? "Venceu ontem" : n===0 ? "Vence hoje" : n===1 ? "Vence amanhã" : "Faltam "+n+" dias";
+const plain = s => String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase();
+
+function pSay(text, isError){ $("pMsg").textContent = text; $("pMsg").classList.toggle("err", !!isError); }
+const errorText = (e, fallback) => e && e.code==="quota_exceeded" ? "O espaço de armazenamento encheu. Dê baixa em produtos antigos." : fallback;
+const pError = (e, fallback) => pSay(errorText(e, fallback), true);
+
+function pPaint(){
+  $("pFields").disabled = !pReady || pSaving;
+  $("pTitle").textContent = editing ? "Editar produto" : "Registrar produto";
+  $("pSave").textContent = editing ? "Salvar alteração" : "Salvar produto";
+  $("pCancel").hidden = !editing;
+}
+
+function make(tag, text, cls){
+  const el = document.createElement(tag);
+  el.textContent = text; if(cls) el.className = cls;
+  return el;
+}
+function button(text, action, cls){
+  const b = make("button", text, cls);
+  b.type = "button"; b.onclick = action;
+  return b;
+}
+
+function renderProducts(){
+  if(!pReady) return;
+  const list = productList();
+  if(editing && !products[editing]) editing = null;
+  if(leaving && !products[leaving]) leaving = null;
+  pPaint();
+
+  const expired = list.filter(p=>p.left<0).length;
+  const week = list.filter(p=>p.left>=0 && p.left<=7).length;
+  const fortnight = list.filter(p=>p.left>7 && p.left<=15).length;
+  const urgent = expired + week + fortnight;
+  $("badge").hidden = !urgent;
+  $("badge").textContent = urgent;
+  $("alert").hidden = !urgent;
+  $("alertText").textContent = "Atenção nas validades: " + [
+    expired && expired+(expired>1?" vencidos":" vencido"),
+    week && week+(week>1?" vencem":" vence")+" em até 7 dias",
+    fortnight && fortnight+(fortnight>1?" vencem":" vence")+" em 8 a 15 dias"
+  ].filter(Boolean).join(", ") + ".";
+
+  [...$("filters").children].forEach((b,i)=>{
+    const [key,label,test] = FILTERS[i];
+    b.textContent = label+" ("+list.filter(p=>test(p.left)).length+")";
+    b.setAttribute("aria-pressed", String(key===filter));
+  });
+
+  const test = FILTERS.find(f=>f[0]===filter)[2], q = plain($("pSearch").value.trim());
+  const shown = list.filter(p=>test(p.left) && (!q || plain(p.name+" "+(p.sector||"")+" "+(p.code||"")).includes(q)));
+  $("products").replaceChildren(...shown.map(p=>{
+    const li = document.createElement("li"); li.className = level(p.left);
+    const info = [p.sector, p.qty ? "Qtd. "+p.qty.toLocaleString("pt-BR") : "", p.code ? "Cód. "+p.code : ""].filter(Boolean).join(" · ");
+    li.append(make("strong", p.name), make("span", whenText(p.left)+" · "+br(p.expiry), "when"));
+    if(info) li.append(make("span", info, "muted"));
+    if(leaving===p.id) li.append(reasonBox(p));
+    else{
+      const row = make("div","","row");
+      row.append(button("Editar", ()=>editProduct(p.id)), button("Dar baixa", ()=>openOut(p.id)));
+      li.append(row);
+    }
+    return li;
+  }));
+  $("pEmpty").hidden = shown.length>0;
+  $("pEmpty").textContent = list.length ? "Nenhum produto neste filtro." : "Nenhum produto registrado ainda. O primeiro aparece aqui depois de salvar.";
+  $("pCopy").hidden = !list.length;
+}
+
+function clearProductForm(keepSector){
+  ["pName","pExpiry","pQty","pCode"].forEach(k=>$(k).value = "");
+  if(!keepSector) $("pSector").value = "";
+}
+function editProduct(id){
+  const p = products[id];
+  if(!p || pSaving || outBusy) return;
+  editing = id;
+  if(leaving){ leaving = null; renderProducts(); }
+  $("pName").value = p.name; $("pExpiry").value = p.expiry; $("pQty").value = p.qty || "";
+  $("pSector").value = p.sector || ""; $("pCode").value = p.code || "";
+  pSay(""); pPaint();
+  $("pTitle").scrollIntoView({behavior:"smooth",block:"start"});
+}
+
+/* baixas */
+const OLS = "diario-fim-do-dia:baixas:v1";
+const REASONS = [["vendido","Vendido"],["trocado","Trocado"],["descartado","Descartado"]];
+const PERIODS = [["month","Este mês"],["all","Tudo"]];
+const MAX_SHOWN = 20;
+let outDocs = {};          // "AAAA-MM" -> {items:{chave: baixa ou null}}
+let oPut = null;           // (mês, chave, baixa ou null)
+let oReady = false, period = "month";
+
+const num = n => n.toLocaleString("pt-BR",{maximumFractionDigits:3});
+const round = n => Math.round(n*1000)/1000;
+const reasonName = key => (REASONS.find(r=>r[0]===key)||[key,key])[1];
+const outList = () => Object.entries(outDocs).flatMap(([month,doc])=>
+    Object.entries((doc && doc.items) || {})
+      .filter(([,r])=>r && r.name && r.date && r.reason)
+      .map(([key,r])=>({...r, key, month})))
+  .sort((a,b)=>String(b.at).localeCompare(String(a.at)));
+
+function openOut(id){
+  const p = products[id];
+  if(!p || outBusy) return;
+  leaving = id;
+  leavingQty = p.qty ? String(p.qty).replace(".",",") : "";
+  leavingError = "";
+  pSay(""); renderProducts();
+}
+
+function reasonBox(p){
+  const box = make("div","","why");
+  box.append(make("strong","Por que saiu?"));
+  if(p.qty){
+    const label = make("label","Quantas saíram (de "+num(p.qty)+")");
+    const input = document.createElement("input");
+    input.type = "text"; input.inputMode = "decimal"; input.value = leavingQty;
+    input.oninput = ()=>leavingQty = input.value;
+    label.append(input); box.append(label);
+  }
+  const reasons = make("div","","reasons");
+  REASONS.forEach(([key,label])=>{
+    const b = button(label, ()=>giveOut(p.id, key));
+    b.disabled = !oReady || outBusy;
+    reasons.append(b);
+  });
+  const other = make("div","","row");
+  const wrong = button("Lancei errado (só apagar)", ()=>erase(p.id), "danger");
+  const back = button("Cancelar", ()=>{ leaving = null; pSay(""); renderProducts(); });
+  wrong.disabled = back.disabled = outBusy;
+  other.append(wrong, back);
+  box.append(reasons, other);
+  if(leavingError){
+    const warn = make("p", leavingError, "msg err");
+    warn.setAttribute("role","alert");
+    box.append(warn);
+  }
+  return box;
+}
+
+/* roda uma baixa por vez e redesenha no fim */
+function runOut(job, done, failed){
+  outBusy = true; leavingError = ""; $("oMsg").textContent = "";
+  renderProducts(); renderOuts();
+  write(job).then(done, failed).finally(()=>{ outBusy = false; renderProducts(); renderOuts(); });
+}
+/* o aviso aparece junto de onde a pessoa tocou */
+function leaveFailed(e, fallback){
+  leavingError = errorText(e, fallback);
+  pSay(leavingError, true);
+}
+function closeOut(id){
+  if(leaving===id) leaving = null;
+  if(editing===id){ editing = null; clearProductForm(); }
+}
+
+function erase(id){
+  const p = products[id];
+  if(!p || outBusy) return;
+  runOut(()=>pDrop(id), ()=>{ closeOut(id); pSay("Apagado da lista: "+p.name+"."); }, e=>leaveFailed(e, "Não consegui apagar. Tente de novo."));
+}
+
+function giveOut(id, reason){
+  const p = products[id];
+  if(!p || outBusy || !oReady) return;
+  let qty = p.qty || null;
+  if(qty){
+    const typed = Number(leavingQty.trim().replace(",","."));
+    if(!(typed>0) || typed>p.qty){
+      leavingError = "Escreva quantas saíram: mais que zero, até "+num(p.qty)+".";
+      renderProducts(); return;
+    }
+    qty = round(typed);
+  }
+  const rest = p.qty ? round(p.qty-qty) : 0;
+  const date = today(), key = id+"-"+Date.now().toString(36);
+  let month = date.slice(0,7);
+  // cada documento guarda até 500 baixas (limite de tamanho do armazenamento)
+  for(let n=2; Object.keys((outDocs[month] && outDocs[month].items) || {}).length>=500; n++) month = date.slice(0,7)+"-"+n;
+  const record = {pid:id, name:p.name, sector:p.sector||"", code:p.code||"", expiry:p.expiry, qty, reason, date, at:new Date().toISOString()};
+  runOut(async ()=>{
+    await oPut(month, key, record);
+    try{
+      if(rest>0) await pSet(id, {...p, qty:rest}); else await pDrop(id);
+    }catch(e){
+      await oPut(month, key, null).catch(()=>{});
+      throw e;
+    }
+  }, ()=>{
+    closeOut(id);
+    pSay("Baixa registrada: "+p.name+", "+reasonName(reason).toLowerCase()+(qty ? ", "+num(qty)+" un." : ".")+(rest>0 ? " Restam "+num(rest)+"." : ""));
+  }, e=>leaveFailed(e, "Não consegui dar baixa. Tente de novo."));
+}
+
+function undoOut(r){
+  if(outBusy || !pReady) return;
+  const before = products[r.pid];
+  const body = before
+    ? {...before, qty: before.qty && r.qty ? round(before.qty+r.qty) : before.qty}
+    : {name:r.name, expiry:r.expiry, qty:r.qty, sector:r.sector, code:r.code, savedAt:new Date().toISOString()};
+  runOut(async ()=>{
+    await pSet(r.pid, body);
+    try{ await oPut(r.month, r.key, null); }
+    catch(e){
+      await (before ? pSet(r.pid, before) : pDrop(r.pid)).catch(()=>{});
+      throw e;
+    }
+  }, ()=>{ closeOut(r.pid); pSay("Desfeito: "+r.name+" voltou para a lista."); },
+     e=>$("oMsg").textContent = errorText(e, "Não consegui desfazer. Tente de novo."));
+}
+
+function renderOuts(){
+  if(!oReady) return;
+  const month = today().slice(0,7);
+  const list = outList().filter(r=>period==="all" || r.date.slice(0,7)===month);
+  [...$("oPeriod").children].forEach((b,i)=>b.setAttribute("aria-pressed", String(PERIODS[i][0]===period)));
+
+  $("oTotals").replaceChildren(...REASONS.map(([key,label])=>{
+    const rows = list.filter(r=>r.reason===key);
+    const units = round(rows.reduce((n,r)=>n+(r.qty||0),0));
+    const tile = make("div","","stat");
+    tile.append(make("b", rows.length), make("span", label+(units ? " · "+num(units)+" un." : "")));
+    return tile;
+  }));
+
+  const lost = {};
+  list.filter(r=>r.reason==="descartado").forEach(r=>{
+    const item = lost[plain(r.name)] || (lost[plain(r.name)] = {name:r.name, times:0, units:0});
+    item.times++; item.units = round(item.units+(r.qty||0));
+  });
+  const top = Object.values(lost).sort((a,b)=>b.units-a.units || b.times-a.times).slice(0,3);
+  $("oTopBox").hidden = !top.length;
+  $("topLost").replaceChildren(...top.map(x=>{
+    const li = document.createElement("li");
+    li.append(make("span", x.name), make("strong", (x.units ? num(x.units)+" un. em " : "")+x.times+(x.times>1 ? " baixas" : " baixa")));
+    return li;
+  }));
+
+  $("outs").replaceChildren(...list.slice(0,MAX_SHOWN).map(r=>{
+    const li = document.createElement("li"), text = document.createElement("div");
+    text.append(make("strong", r.name), make("span", reasonName(r.reason)+(r.qty ? " · "+num(r.qty)+" un." : "")+" · "+br(r.date), "muted"));
+    const undo = button("Desfazer", ()=>undoOut(r));
+    undo.disabled = outBusy;
+    li.append(text, undo);
+    return li;
+  }));
+  $("oEmpty").hidden = list.length>0;
+  $("oEmpty").textContent = period==="all" ? "Nenhuma baixa registrada ainda." : "Nenhuma baixa neste mês.";
+  $("oMore").hidden = list.length<=MAX_SHOWN;
+  $("oMore").textContent = "Mostrando as "+MAX_SHOWN+" mais recentes de "+list.length+".";
+}
+
+function startOuts(){
+  oReady = true;
+  $("oStatus").textContent = "";
+  renderOuts();
+  renderProducts();
+}
+function startOutsLocal(){
+  try{ outDocs = JSON.parse(localStorage.getItem(OLS)) || {}; }catch(e){ outDocs = {}; }
+  oPut = async (month,key,record)=>{
+    const next = {...outDocs, [month]:{items:{...(outDocs[month] && outDocs[month].items), [key]:record}}};
+    localStorage.setItem(OLS, JSON.stringify(next));
+    outDocs = next;
+  };
+  startOuts();
+}
+function startOutsCloud(col){
+  const slow = setTimeout(()=>$("oStatus").textContent = "Ainda não consegui abrir suas baixas. Espere um pouco ou recarregue a página.", 10000);
+  // um documento por mês; update junta os itens sem apagar os de outro aparelho
+  oPut = (month,key,record)=>outDocs[month]
+    ? col.doc(month).update({items:{[key]:record}})
+    : col.doc(month).set({items:{[key]:record}});
+  col.onSnapshot(snap=>{
+    if(snap.metadata.fromCache && !oReady) return;
+    clearTimeout(slow);
+    const next = {};
+    snap.docs.forEach(d=>next[d.id] = d.data());
+    outDocs = next;
+    startOuts();
+  }, ()=>{
+    clearTimeout(slow);
+    oReady = false;
+    $("oStatus").textContent = "Perdi o acesso às baixas. Recarregue a página.";
+    renderProducts();
+  });
+}
+PERIODS.forEach(([key,label])=>$("oPeriod").append(button(label, ()=>{ period = key; renderOuts(); })));
+
+function startProducts(){
+  pReady = true;
+  $("pStatus").textContent = "";   // o cabeçalho já diz onde está salvo
+  renderProducts();
+}
+function startProductsLocal(){
+  try{ products = JSON.parse(localStorage.getItem(PLS)) || {}; }catch(e){ products = {}; }
+  const persist = next => { localStorage.setItem(PLS, JSON.stringify(next)); products = next; };
+  pSet = async (id,body)=>persist({...products,[id]:body});
+  pDrop = async id=>{ const next = {...products}; delete next[id]; persist(next); };
+  startProducts();
+  startOutsLocal();
+}
+function startProductsCloud(col){
+  const slow = setTimeout(()=>$("pStatus").textContent = "Ainda não consegui abrir seus produtos. Espere um pouco ou recarregue a página.", 10000);
+  pSet = (id,body)=>col.doc(id).set(body);
+  pDrop = id=>col.doc(id).delete();
+  col.onSnapshot(snap=>{
+    if(snap.metadata.fromCache && !pReady) return;
+    clearTimeout(slow);
+    const next = {};
+    snap.docs.forEach(d=>next[d.id] = d.data());
+    products = next;
+    startProducts();
+  }, ()=>{
+    clearTimeout(slow);
+    pReady = false; pPaint();
+    $("pStatus").textContent = "Perdi o acesso aos produtos. Recarregue a página.";
+  });
+}
+
+function showView(stock){
+  $("viewStock").hidden = !stock;
+  $("viewDiary").hidden = stock;
+  $("tabStock").setAttribute("aria-pressed", String(stock));
+  $("tabDiary").setAttribute("aria-pressed", String(!stock));
+}
+$("tabDiary").onclick = ()=>showView(false);
+$("tabStock").onclick = ()=>showView(true);
+$("seeStock").onclick = ()=>{ filter = "all"; $("pSearch").value = ""; renderProducts(); showView(true); };
+
+FILTERS.forEach(([key,label])=>{
+  const b = document.createElement("button");
+  b.type = "button"; b.textContent = label;
+  b.onclick = ()=>{ filter = key; renderProducts(); };
+  $("filters").append(b);
+});
+$("pSearch").oninput = renderProducts;
+$("pCancel").onclick = ()=>{ editing = null; clearProductForm(); pSay(""); pPaint(); };
+
+$("pForm").onsubmit = e=>{
+  e.preventDefault();
+  if(!pReady || pSaving) return;
+  const name = $("pName").value.trim(), expiry = $("pExpiry").value;
+  const rawQty = $("pQty").value, qty = rawQty==="" ? null : Number(rawQty);
+  const year = Number(expiry.slice(0,4));
+  if(!name){ pSay("Escreva o nome do produto.", true); $("pName").focus(); return; }
+  if(!expiry || year<2020 || year>2100){ pSay("Informe uma data de validade completa e correta.", true); $("pExpiry").focus(); return; }
+  if($("pQty").validity.badInput || (qty!==null && !(qty>0))){ pSay("A quantidade precisa ser maior que zero, ou deixe em branco.", true); $("pQty").focus(); return; }
+  const id = editing || "p"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  if(!editing && Object.keys(products).length>=MAX_PRODUCTS){ pSay("A lista chegou a "+MAX_PRODUCTS+" produtos. Dê baixa nos antigos antes de registrar outro.", true); return; }
+  const body = {name, expiry, qty, sector:$("pSector").value.trim(), code:$("pCode").value.trim(), savedAt:new Date().toISOString()};
+  const wasEditing = !!editing;
+  pSaving = true; pPaint(); pSay("Salvando…");
+  write(()=>pSet(id, body)).then(()=>{
+    pSaving = false; editing = null;
+    clearProductForm(!wasEditing);
+    pSay("Salvo: "+name+", "+br(expiry)+".");
+    renderProducts();
+    $("pName").focus();
+  }, err=>{
+    pSaving = false; pPaint();
+    pError(err, "Não consegui salvar. Os dados continuam na tela, tente de novo.");
+  });
+};
+
+$("pCopy").onclick = async ()=>{
+  const cell = v => String(v==null ? "" : v).replace(/[\t\r\n]+/g," ").replace(/^[=+\-@]/,"'$&");
+  const text = [["Código","Produto","Setor","Validade","Quantidade"],
+    ...productList().map(p=>[p.code, p.name, p.sector, br(p.expiry), p.qty==null ? "" : String(p.qty).replace(".",",")])
+  ].map(r=>r.map(cell).join("\t")).join("\n");
+  $("pCopyHint").hidden = false;
+  try{ await navigator.clipboard.writeText(text); pSay("Lista copiada."); }
+  catch(e){ $("pCopyBox").hidden = false; $("pCopyBox").value = text; $("pCopyBox").select(); }
+};
+
+/* montagem */
+TEXTS.forEach(k=>$(k).addEventListener("input", ()=>drafts[current] = readForm()));
+$("date").max = today();
+$("date").onchange = ()=>{
+  const v = $("date").value;
+  if(!v || v>today()){ $("date").value = current; say("Escolha hoje ou um dia que já passou.", true); return; }
+  go(v);
+};
+
+$("form").onsubmit = e=>{
+  e.preventDefault();
+  if(!ready) return;
+  const date = current, body = readForm();
+  if(!TEXTS.some(k=>body[k])){ say("Escreva em um dos campos antes de salvar.", true); return; }
+  say("Salvando…");
+  write(()=>save("dia-"+date, {...entry(date), kind:"day", date, ...body, savedAt:new Date().toISOString()}))
+    .then(()=>{
+      delete drafts[date];
+      say("Salvo: "+pretty(date)+".");
+      render();
+    }, ()=>say("Não consegui salvar. O texto continua na tela, tente de novo.", true));
+};
+
+let armed = null;
+function disarm(){ clearTimeout(armed); armed = null; $("remove").textContent = "Apagar este dia"; }
+$("remove").onclick = ()=>{
+  if(!armed){ $("remove").textContent = "Toque de novo para apagar"; armed = setTimeout(disarm, 4000); return; }
+  disarm();
+  const date = current;
+  write(()=>drop("dia-"+date)).then(()=>{
+    delete drafts[date]; if(current===date) fill(); render(); say("Dia apagado.");
+  }, ()=>say("Não consegui apagar. Tente de novo.", true));
+};
+
+$("copy").onclick = async ()=>{
+  const text = days().slice().reverse().map(x=>
+    [pretty(x.date), ...Object.keys(LABELS).filter(k=>x[k]).map(k=>LABELS[k]+": "+x[k])].join("\n")
+  ).join("\n\n");
+  try{ await navigator.clipboard.writeText(text); say("Copiado. Cole onde quiser."); }
+  catch(e){ $("copyBox").hidden = false; $("copyBox").value = text; $("copyBox").select(); }
+};
+
+let tip = Math.floor(new Date(today()+"T12:00:00").getTime()/864e5) % TIPS.length;
+$("tipText").textContent = TIPS[tip];
+$("nextTip").onclick = ()=>{ tip = (tip+1)%TIPS.length; $("tipText").textContent = TIPS[tip]; };
+
+/* página aberta que passa da meia-noite */
+document.addEventListener("visibilitychange", ()=>{
+  if(document.hidden || today()===lastToday) return;
+  const wasToday = current===lastToday && !drafts[current];
+  lastToday = today(); $("date").max = lastToday;
+  renderProducts();
+  renderOuts();
+  if(wasToday) go(lastToday); else render();
+});
+
+fill();
+if(window.claude && window.claude.use) startCloud(); else startLocal();
+</script>
+</body>
+</html>

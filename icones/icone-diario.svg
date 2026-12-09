@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>Diário do Fim do Dia</title>
+  <defs><clipPath id="corpo"><rect x="116" y="140" width="280" height="260" rx="38"/></clipPath></defs>
+  <rect width="512" height="512" fill="#1f5c43"/>
+  <rect x="116" y="140" width="280" height="260" rx="38" fill="#f4f7f5"/>
+  <rect x="116" y="140" width="280" height="84" fill="#6f4e37" clip-path="url(#corpo)"/>
+  <rect x="184" y="108" width="22" height="62" rx="11" fill="#f1d98a"/>
+  <rect x="306" y="108" width="22" height="62" rx="11" fill="#f1d98a"/>
+  <path d="M190 308 L238 354 L328 256" fill="none" stroke="#1f5c43" stroke-width="36" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
